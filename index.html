@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Derailed Playable Ad</title>
+  <style>
+    body {
+      margin: 0;
+      background: #222;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #gameCanvas {
+      background: #333;
+      border: 2px solid #fff;
+      touch-action: none; /* Prevents scrolling on mobile */
+    }
+    #cta {
+      display: none;
+      position: absolute;
+      top: 60%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+    #cta button {
+      padding: 12px 24px;
+      font-size: 20px;
+      border-radius: 10px;
+      border: none;
+      background: #ffcc00;
+      color: #000;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  <div id="cta">
+    <h2 style="color:white;">Continue Adventure!</h2>
+    <button onclick="downloadGame()">Play Full Game</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // ---- GAME STATE ----
+    let gameState = "intro"; // intro → collect → rebuild → complete → cta
+    let frame = 0, resources = 0;
+
+    // ---- LOAD IMAGES (replace src with your asset paths) ----
+    const trainImg = new Image();
+    trainImg.src = "assets/T_Train_Main_02.png"; 
+
+    const logImg = new Image();
+    logImg.src = "assets/icon_tree_512.png"; 
+
+    const playerImg = new Image();
+    playerImg.src = "assets/Texture-DefaultMan.png"; 
+
+    const resourceImg = new Image();
+    resourceImg.src = "assets/icon_quartz-_512.png"; 
+
+    // ---- OBJECTS ----
+    const train = { x: -200, y: 480, w: 180, h: 80 };
+    const log = { x: 180, y: 480, w: 80, h: 40, cleared:false };
+    const player = { x: 220, y: 460, w: 40, h: 60, visible:false };
+
+    // ---- DRAW FUNCTIONS ----
+    function drawIntro() {
+      ctx.fillStyle = "#333";
+      ctx.fillRect(0,0,400,600);
+
+      ctx.drawImage(logImg, log.x, log.y, log.w, log.h);
+      ctx.drawImage(trainImg, train.x, train.y, train.w, train.h);
+
+      train.x += 3;
+      if (train.x >= 100) {
+        gameState = "collect";
+        player.visible = true;
+      }
+    }
+
+    function drawCollect() {
+      ctx.fillStyle = "#444";
+      ctx.fillRect(0,0,400,600);
+
+      ctx.drawImage(logImg, log.x, log.y, log.w, log.h);
+      ctx.drawImage(trainImg, train.x, train.y, train.w, train.h);
+
+      if (player.visible) ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
+
+      // Resources on screen
+      ctx.drawImage(resourceImg, 60, 120, 50, 50);
+      ctx.drawImage(resourceImg, 280, 200, 50, 50);
+      ctx.drawImage(resourceImg, 150, 300, 50, 50);
+
+      ctx.fillStyle = "white";
+      ctx.font = "18px Arial";
+      ctx.fillText("Collect resources!", 120, 50);
+    }
+
+    function drawRebuild() {
+      ctx.fillStyle = "#555";
+      ctx.fillRect(0,0,400,600);
+
+      ctx.drawImage(trainImg, train.x, train.y, train.w, train.h);
+      if (!log.cleared) ctx.drawImage(logImg, log.x, log.y, log.w, log.h);
+      ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
+
+      ctx.fillStyle = "white";
+      ctx.font = "18px Arial";
+      ctx.fillText("Tap the log to clear path", 100, 80);
+    }
+
+    function drawComplete() {
+      ctx.fillStyle = "#111";
+      ctx.fillRect(0,0,400,600);
+
+      ctx.drawImage(trainImg, train.x, train.y, train.w, train.h);
+      ctx.drawImage(playerImg, player.x, player.y, player.w, player.h);
+
+      ctx.fillStyle = "white";
+      ctx.font = "20px Arial";
+      ctx.fillText("Path Cleared! Returning...", 80, 300);
+
+      frame++;
+      if (frame > 120) {
+        gameState = "cta";
+        document.getElementById("cta").style.display = "block";
+      }
+    }
+
+    // ---- INTERACTIONS ----
+    canvas.addEventListener("click", handleTap);
+    canvas.addEventListener("touchstart", (e) => {
+      let touch = e.touches[0];
+      handleTap({offsetX:touch.clientX - canvas.getBoundingClientRect().left, 
+                 offsetY:touch.clientY - canvas.getBoundingClientRect().top});
+    });
+
+    function handleTap(e) {
+      if (gameState === "collect") {
+        // Check taps on resources
+        if (hitTest(e, 60,120,50,50) || hitTest(e,280,200,50,50) || hitTest(e,150,300,50,50)) {
+          resources++;
+          if (resources >= 3) gameState = "rebuild";
+        }
+      } else if (gameState === "rebuild") {
+        if (!log.cleared && hitTest(e, log.x, log.y, log.w, log.h)) {
+          log.cleared = true;
+          gameState = "complete";
+        }
+      }
+    }
+
+    function hitTest(e, x,y,w,h) {
+      return e.offsetX > x && e.offsetX < x+w && e.offsetY > y && e.offsetY < y+h;
+    }
+
+    // ---- MAIN LOOP ----
+    function loop() {
+      ctx.clearRect(0,0,400,600);
+      if (gameState === "intro") drawIntro();
+      else if (gameState === "collect") drawCollect();
+      else if (gameState === "rebuild") drawRebuild();
+      else if (gameState === "complete") drawComplete();
+      requestAnimationFrame(loop);
+    }
+    loop();
+
+    // ---- CTA ACTION ----
+    function downloadGame() {
+      window.open("https://play.google.com/store/apps/details?id=derailed", "_blank");
+    }
+  </script>
+</body>
+</html>
